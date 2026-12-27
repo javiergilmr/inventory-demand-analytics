@@ -1,0 +1,69 @@
+# All monetary values, dates and volumes produced from this file are SIMULATED.
+
+[world]
+seed = 20260101
+start_date = "2024-01-01"      # synthetic calendar; the source dataset has no real dates
+days = 728                     # evaluation window written to disk
+warmup_days = 56               # simulated before start_date, not written
+n_stores = 10
+n_products = 200
+n_dcs = 2
+n_suppliers = 24
+# The source is a household panel, so its volumes are a small sample of store sales.
+demand_scale = 60.0
+dispersion_shape = 6.0         # gamma shape of day-to-day demand noise (lower = noisier)
+intermittent_threshold = 0.35  # mean units/day below which demand is intermittent
+shrink_daily_rate = 0.0004
+
+[policy]                       # defaults; each scenario overrides what it needs
+type = "safety_stock"          # "safety_stock" or "days_of_cover"
+service_z = 1.65
+demand_signal = "sales_instock" # "sales_instock" (censoring-aware) or "sales_raw"
+promo_aware = false
+smoothing_alpha = 0.06
+store_review_days = 2
+dc_review_days = 7
+store_order_cover_days = 5
+dc_order_cover_days = 7
+min_presentation_units = 3
+min_cover_days = 4             # days_of_cover only
+max_cover_days = 12            # days_of_cover only
+dc_min_cover_days = 12         # days_of_cover only
+dc_max_cover_days = 28         # days_of_cover only
+excess_cover_days = 28         # store stock above this cover counts as excess
+dc_excess_cover_days = 45
+
+[supply]                       # exogenous conditions; scenarios may override
+delay_multiplier = 1.0         # scales the probability of a late purchase order
+delay_extra_days = 0
+disruption_start_day = 0       # offset from start_date
+disruption_end_day = 100000
+order_cost_per_po_line = 2.0
+order_cost_per_transfer_line = 0.25
+
+[scenarios.baseline]
+description = "Periodic review with statistical safety stock, z = 1.65"
+
+[scenarios.days_of_cover]
+description = "Rule of thumb: min/max days of cover, no safety stock formula"
+policy = { type = "days_of_cover" }
+
+[scenarios.high_service]
+description = "Safety stock at z = 2.33"
+policy = { service_z = 2.33 }
+
+[scenarios.lean]
+description = "Safety stock at z = 0.84"
+policy = { service_z = 0.84 }
+
+[scenarios.promo_aware]
+description = "Baseline plus the planned promotion calendar in the forecast"
+policy = { promo_aware = true }
+
+[scenarios.censored_forecast]
+description = "Forecast learns from raw sales, ignoring that stockouts censor demand"
+policy = { demand_signal = "sales_raw" }
+
+[scenarios.supplier_disruption]
+description = "Baseline policy while suppliers are late far more often for 120 days"
+supply = { delay_multiplier = 4.0, delay_extra_days = 10, disruption_start_day = 240, disruption_end_day = 360 }
