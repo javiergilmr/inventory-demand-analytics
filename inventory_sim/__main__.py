@@ -4,7 +4,9 @@ from pathlib import Path
 from . import NOTICE
 from .calibrate import calibrate, load_profile, save_profile
 from .config import load_config
+from .fidelity import fidelity, report_markdown as fidelity_markdown
 from .pipeline import compare, generate
+from .sensitivity import report_markdown as sensitivity_markdown, run_sensitivity
 
 
 def main(argv=None):
@@ -22,6 +24,11 @@ def main(argv=None):
     cmp_.add_argument("--seeds", type=int, default=5)
     cmp_.add_argument("--scenarios", nargs="+")
     cmp_.add_argument("--output", default="output/replications.csv")
+    fid = sub.add_parser("fidelity", help="compare synthetic demand patterns with the source")
+    fid.add_argument("--output", default="output/fidelity")
+    sen = sub.add_parser("sensitivity", help="test conclusions against changed assumptions")
+    sen.add_argument("--seeds", type=int, default=3)
+    sen.add_argument("--output", default="output/sensitivity")
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
@@ -37,6 +44,25 @@ def main(argv=None):
     if shape != (world["n_stores"], world["n_products"]):
         parser.error(f"profile has {shape[0]} stores x {shape[1]} products, "
                      f"config asks for {world['n_stores']} x {world['n_products']}: recalibrate")
+    if args.command == "fidelity":
+        table = fidelity(config, profile)
+        out = Path(args.output)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "fidelity.csv", index=False)
+        (out / "report.md").write_text(fidelity_markdown(table), encoding="utf-8")
+        print(fidelity_markdown(table))
+        return
+    if args.command == "sensitivity":
+        seeds = [world["seed"] + i for i in range(args.seeds)]
+        detail, conclusions = run_sensitivity(config, profile, seeds)
+        out = Path(args.output)
+        out.mkdir(parents=True, exist_ok=True)
+        detail.to_csv(out / "results.csv", index=False)
+        conclusions.to_csv(out / "conclusions.csv", index=False)
+        report = sensitivity_markdown(detail, conclusions, NOTICE)
+        (out / "report.md").write_text(report, encoding="utf-8")
+        print(report)
+        return
     columns = ["fill_rate", "store_in_stock_rate", "lost_margin", "avg_inventory_value",
                "holding_cost", "total_relevant_cost"]
     if args.command == "generate":

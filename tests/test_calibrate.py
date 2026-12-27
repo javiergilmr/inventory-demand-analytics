@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from inventory_sim.calibrate import _promo_lift, calibrate
+from inventory_sim.calibrate import calibrate
+from inventory_sim.patterns import dow_index, promo_lift, weekday_shift
 
 
 def test_lift_is_measured_within_product_and_store():
@@ -9,7 +10,7 @@ def test_lift_is_measured_within_product_and_store():
         "PRODUCT_ID": [1, 1, 2, 2], "STORE_ID": [1, 1, 1, 1],
         "promo": [0, 1, 0, 0], "QUANTITY": [10, 20, 1, 1],
     })
-    assert _promo_lift(weekly) == 2.0
+    assert promo_lift(weekly) == 2.0
 
 
 def test_calibration_keeps_no_source_identifiers(tmp_path):
@@ -34,3 +35,11 @@ def test_calibration_keeps_no_source_identifiers(tmp_path):
     assert np.array(profile["pair_weekly_units"]).shape == (2, 12)
     assert len(profile["departments"]["GROCERY"]["week_index"]) == 52
     assert set(profile["products"][0]) == {"department", "commodity", "brand", "price"}
+
+
+def test_weekday_rotation_is_shared_between_departments():
+    total = pd.Series([1, 1, 1, 1, 2, 9, 3])
+    friday_heavy = pd.Series([1, 1, 1, 1, 9, 2, 3])
+    shift = weekday_shift(total)
+    assert dow_index(total, shift).argmax() == 5
+    assert dow_index(friday_heavy, shift).argmax() == 4

@@ -1,5 +1,7 @@
 # inventory-demand-analytics
 
+[![tests](https://github.com/javiergilmr/inventory-demand-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/javiergilmr/inventory-demand-analytics/actions/workflows/tests.yml)
+
 A synthetic sales, demand, inventory and replenishment ecosystem for testing replenishment strategies.
 
 > **Everything this project produces is SIMULATED.** Commercial patterns are calibrated from the
@@ -34,6 +36,12 @@ python -m inventory_sim generate
 
 # 3. Compare strategies over 10 seeds (KPIs only)
 python -m inventory_sim compare --seeds 10
+
+# 4. Check synthetic demand against the source patterns
+python -m inventory_sim fidelity
+
+# 5. Test the conclusions against changed assumptions (a few minutes)
+python -m inventory_sim sensitivity --seeds 5
 ```
 
 `generate` accepts `--scenarios baseline lean`, `--format csv` and `--output <folder>`.
@@ -78,18 +86,26 @@ Mean over 10 seeds, default configuration, 728-day window.
 
 | Scenario | Fill rate | Avg. inventory value | Lost margin | Total relevant cost |
 |---|---:|---:|---:|---:|
-| `baseline` | 97.4% | 91,666 | 11,179 | 108,144 |
-| `days_of_cover` | 96.0% | 91,115 | 18,486 | 101,292 |
-| `high_service` | 98.3% | 104,965 | 7,041 | 108,380 |
-| `lean` | 95.8% | 77,557 | 18,628 | 111,581 |
-| `promo_aware` | 99.4% | 86,326 | 3,905 | 103,243 |
-| `censored_forecast` | 97.2% | 89,447 | 11,881 | 108,561 |
-| `supplier_disruption` | 95.9% | 88,022 | 19,976 | 115,032 |
+| `baseline` | 97.5% | 91,710 | 10,623 | 107,580 |
+| `days_of_cover` | 95.9% | 90,814 | 18,577 | 101,273 |
+| `high_service` | 98.3% | 104,938 | 6,857 | 108,121 |
+| `lean` | 95.8% | 77,633 | 18,705 | 111,696 |
+| `promo_aware` | 99.4% | 86,366 | 3,816 | 103,135 |
+| `censored_forecast` | 97.3% | 89,563 | 11,446 | 108,119 |
+| `supplier_disruption` | 96.0% | 88,018 | 19,388 | 114,428 |
 
-Total relevant cost = holding cost + ordering cost + lost margin. The ranking by cost depends on
-the assumed ordering and holding costs: `days_of_cover` comes out cheaper than `baseline` because
-it places fewer order lines, while serving less demand. `promo_aware` is an upper bound, since it
-uses the exact lift that generates the demand.
+Total relevant cost = holding cost + ordering cost + lost margin. `promo_aware` is an upper bound,
+since it uses the exact lift that generates the demand.
+
+## How far to trust it
+
+- **Service conclusions are robust** to the 10 changed assumptions tested.
+- **Cost rankings are not.** Which scenario is cheapest depends on the assumed costs, lead times
+  and volume.
+- **Fidelity is partial.** 11 of 15 scored pattern checks are within tolerance. Seasonality,
+  weekday profile and the size of weekly purchases differ from the source.
+
+Details in [docs/validation.md](docs/validation.md).
 
 ## Method and limits
 
