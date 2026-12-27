@@ -14,6 +14,8 @@ demand_scale = 60.0
 dispersion_shape = 6.0         # gamma shape of day-to-day demand noise (lower = noisier)
 intermittent_threshold = 0.35  # mean units/day below which demand is intermittent
 shrink_daily_rate = 0.0004
+lead_time_multiplier = 1.0
+promo_lift_multiplier = 1.0
 
 [policy]                       # defaults; each scenario overrides what it needs
 type = "safety_stock"          # "safety_stock" or "days_of_cover"
@@ -67,3 +69,18 @@ policy = { demand_signal = "sales_raw" }
 [scenarios.supplier_disruption]
 description = "Baseline policy while suppliers are late far more often for 120 days"
 supply = { delay_multiplier = 4.0, delay_extra_days = 10, disruption_start_day = 240, disruption_end_day = 360 }
+
+# One-at-a-time changes to assumptions that the source data cannot support.
+[sensitivity.costs]            # weights on the cost components; no re-simulation needed
+holding_half = { holding = 0.5 }
+holding_double = { holding = 2.0 }
+ordering_half = { ordering = 0.5 }
+ordering_double = { ordering = 2.0 }
+lost_sale_x3 = { lost = 3.0 }  # a lost sale also costs goodwill
+
+[sensitivity.world]            # these change the simulated world
+demand_half = { demand_scale = 30.0 }
+demand_double = { demand_scale = 120.0 }
+lead_time_short = { lead_time_multiplier = 0.5 }
+lead_time_long = { lead_time_multiplier = 1.5 }
+weak_promotions = { promo_lift_multiplier = 0.6 }

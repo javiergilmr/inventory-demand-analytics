@@ -13,7 +13,7 @@ aggregates. No household, basket, store or product identifier from the source is
 | Products | Sampled from fast (40%), medium (35%) and slow (25%) velocity terciles, nine merchandise departments |
 | Demand rate | Weekly units per store-product, averaged 50/50 with product rate × store share |
 | Weekly seasonality | Department units per active store, folded to 52 weeks and smoothed |
-| Weekday profile | Department units by `DAY mod 7` |
+| Weekday profile | Department units by `DAY mod 7`, with one rotation shared by all departments |
 | Promotion lift | Promoted vs. regular weeks **within the same product and store**, clipped to 1.15–3.5 |
 | Promotion frequency and depth | Share of product-store-weeks in `causal_data`; median retail discount |
 | Price | Median shelf price before loyalty and coupon-match discounts |
@@ -77,8 +77,10 @@ sales + lost sales = potential demand · shipped ≤ ordered · DC outflows matc
 ## 7. Assumptions and limits
 
 - **Volume.** The source is a household panel, so `demand_scale` (60) is an assumption, not an estimate.
-- **Calendar.** Source days are anonymous. Dates are synthetic, and the busiest source weekday is
-  taken to be Saturday.
+- **Calendar.** Source days are anonymous. Dates are synthetic, and the busiest source weekday
+  overall is taken to be Saturday.
+- **Department-level seasonality.** Products of a department share one weekly and weekday profile,
+  so item-specific seasons (much of fresh produce) are lost. See [validation](validation.md).
 - **Invented supply side.** Suppliers, DCs, lead times, delays, case packs, margins, unit costs,
   holding and ordering costs are not in the source at all.
 - **Promotions.** Lift estimated from observational data includes selection effects. Discounts are

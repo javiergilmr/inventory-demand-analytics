@@ -67,6 +67,7 @@ def build_world(config, profile):
     deps = profile["departments"]
     prod = pd.DataFrame(profile["products"])
     lift = np.array([deps[d]["promo_lift"] for d in prod.department])
+    lift = 1 + (lift - 1) * cfg["promo_lift_multiplier"]
     discount = np.array([deps[d]["promo_discount"] for d in prod.department])
     freq = np.array([deps[d]["promo_frequency"] for d in prod.department])
     dow = np.array([deps[d]["dow_index"] for d in prod.department])
@@ -115,6 +116,8 @@ def build_world(config, profile):
         "mean_delay_days": master.uniform(1.5, 5.0, size=J).round(2),
         "short_shipment_probability": master.uniform(0.02, 0.12, size=J).round(3),
     })
+    suppliers["planned_lead_time_days"] = np.maximum(np.round(
+        suppliers.planned_lead_time_days * cfg["lead_time_multiplier"]), 1).astype(int)
     # Each supplier serves one department; bigger departments get more suppliers.
     dep_names = sorted(prod.department.unique())
     if J < len(dep_names):

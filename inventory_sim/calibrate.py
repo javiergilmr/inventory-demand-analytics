@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .patterns import dow_index, pattern_stats, promo_lift, week_index, weekday_shift
+
 DEPARTMENTS = [
     "GROCERY", "DRUG GM", "PRODUCE", "MEAT-PCKGD", "MEAT",
     "DELI", "PASTRY", "NUTRITION", "SEAFOOD-PCKGD",
@@ -17,37 +19,6 @@ DEPARTMENTS = [
 FIRST_WEEK, LAST_WEEK = 17, 101
 # Share of the assortment drawn from each velocity tercile (fast, medium, slow).
 VELOCITY_MIX = (0.40, 0.35, 0.25)
-
-
-def _week_index(units_by_week):
-    """52-week seasonal index, smoothed with a circular 5-week mean."""
-    position = (units_by_week.index.to_numpy() - 1) % 52
-    folded = pd.Series(units_by_week.to_numpy(), index=position).groupby(level=0).mean()
-    folded = folded.reindex(range(52)).fillna(folded.mean()).to_numpy()
-    padded = np.concatenate([folded[-2:], folded, folded[:2]])
-    smooth = np.convolve(padded, np.ones(5) / 5, mode="valid")
-    return smooth / smooth.mean()
-
-
-def _dow_index(units_by_day_mod):
-    """Weekday index (Monday first). The busiest source day is assumed to be a Saturday."""
-    values = units_by_day_mod.reindex(range(7)).fillna(0).to_numpy(dtype=float)
-    values = np.roll(values, 5 - int(values.argmax()))
-    return values / values.mean()
-
-
-def _promo_lift(weekly):
-    """Promoted vs. regular weekly units, compared within the same product and store.
-
-    Comparing across pairs would credit promotions with the popularity of the
-    products that tend to be promoted.
-    """
-    pair = ["PRODUCT_ID", "STORE_ID"]
-    regular = weekly[weekly.promo == 0].groupby(pair).QUANTITY.mean()
-    promoted = weekly[weekly.promo == 1].groupby(pair).QUANTITY.agg(["sum", "size"])
-    both = promoted.join(regular.rename("regular"), how="inner")
-    expected = (both.regular * both["size"]).sum()
-    return float(both["sum"].sum() / expected) if expected > 0 else 1.5
 
 
 def _promotions(source_dir, products, stores, chunksize=2_000_000):
@@ -121,25 +92,30 @@ def calibrate(source_dir, n_stores, n_products, seed=0):
                         on=["PRODUCT_ID", "STORE_ID", "WEEK_NO"])
 
     all_stores = tx.groupby("WEEK_NO").STORE_ID.nunique()
+    shift = weekday_shift(tx.groupby(tx.DAY % 7).QUANTITY.sum())
     departments = {}
     for name in sorted(info.DEPARTMENT.unique()):
         dep_all = tx[tx.DEPARTMENT == name]
         dep_weekly = weekly[weekly.DEPARTMENT == name]
-        lift = _promo_lift(dep_weekly)
+        lift = promo_lift(dep_weekly)
         dep_local = local[local.DEPARTMENT == name]
         depth = 1 - (dep_local.SALES_VALUE / dep_local.QUANTITY / dep_local.shelf_price)
         depth = depth[(dep_local.promo == 1) & (depth > 0.01)]
         departments[name] = {
-            "week_index": _week_index(
+            "week_index": week_index(
                 dep_all.groupby("WEEK_NO").QUANTITY.sum() / all_stores).round(4).tolist(),
-            "dow_index": _dow_index(
-                dep_all.groupby(dep_all.DAY % 7).QUANTITY.sum()).round(4).tolist(),
+            "dow_index": dow_index(
+                dep_all.groupby(dep_all.DAY % 7).QUANTITY.sum(), shift).round(4).tolist(),
             "promo_lift": round(float(np.clip(lift, 1.15, 3.5)), 3),
             "promo_frequency": round(float(np.clip(dep_weekly.promo.mean(), 0.03, 0.25)), 3),
             "promo_discount": round(float(np.clip(depth.median() if len(depth) else 0.2,
                                                   0.08, 0.45)), 3),
             "units_per_line": round(float(dep_local.QUANTITY.mean()), 3),
         }
+
+    # Patterns of the selected assortment, for the fidelity report.
+    daily = local.assign(weekday=(local.DAY % 7 + shift) % 7)
+    reference = pattern_stats(weekly, daily[["DEPARTMENT", "weekday", "QUANTITY"]])
 
     price = local.groupby("PRODUCT_ID").shelf_price.median()
     products = [
@@ -157,6 +133,7 @@ def calibrate(source_dir, n_stores, n_products, seed=0):
         "departments": departments,
         "products": products,
         "pair_weekly_units": pair_rate.round(5).tolist(),
+        "reference": reference,
     }
 
 
